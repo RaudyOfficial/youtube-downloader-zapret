@@ -1,7 +1,8 @@
 # Сборка Rust
-/target/
+/app/target/
 /yt-dz
 /yt-dz.exe
+/dist/
 
 # Скачанные видео и аудио
 downloads/

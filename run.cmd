@@ -11,12 +11,12 @@ if not exist "yt-dz.exe" (
         exit /b 1
     )
     echo Сборка yt-dz.exe...
-    cargo build --release
+    cargo build --release --manifest-path "app\Cargo.toml"
     if errorlevel 1 (
         pause
         exit /b 1
     )
-    copy /y "target\release\yt-dz.exe" "yt-dz.exe" >nul
+    copy /y "app\target\release\yt-dz.exe" "yt-dz.exe" >nul
 )
 
 "yt-dz.exe" %*

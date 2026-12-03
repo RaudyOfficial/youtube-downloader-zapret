@@ -21,18 +21,18 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Build
-        run: cargo build --release
+        run: cargo build --release --manifest-path app/Cargo.toml
 
       - name: Prepare asset
         shell: bash
         run: |
           mkdir -p dist
           if [ "${{ runner.os }}" = "Windows" ]; then
-            cp target/release/yt-dz.exe dist/yt-dz-windows-x64.exe
+            cp app/target/release/yt-dz.exe dist/yt-dz-windows-x64.exe
           elif [ "${{ runner.os }}" = "macOS" ]; then
-            cp target/release/yt-dz dist/yt-dz-macos-x64
+            cp app/target/release/yt-dz dist/yt-dz-macos-x64
           else
-            cp target/release/yt-dz dist/yt-dz-linux-x64
+            cp app/target/release/yt-dz dist/yt-dz-linux-x64
           fi
 
       - uses: actions/upload-artifact@v4

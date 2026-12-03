@@ -3,7 +3,7 @@
 Кроссплатформенный портативный загрузчик видео с YouTube в терминальном интерфейсе.
 На Windows обходит блокировки ТСПУ/DPI через [Flowseal/zapret](https://github.com/Flowseal/zapret-discord-youtube), на Linux и macOS работает напрямую.
 
-**Текущая версия: 2.0.0** — полностью на Rust (один бинарник, без Python и PowerShell).
+**Текущая версия: 2.0.1** — полностью на Rust (один бинарник, без Python и PowerShell).
 
 ## Что нового в 2.0
 
@@ -18,22 +18,24 @@
 
 ```
 YT-DZ/
-├─ run.cmd              запуск на Windows (собирает exe при необходимости)
+├─ run.cmd              запуск на Windows (главный файл — просто запустить)
 ├─ run.sh               запуск на Linux/macOS
 ├─ yt-dz.exe            собранный бинарник (не входит в репозиторий)
-├─ Cargo.toml           зависимости Rust
-├─ src/
-│  ├─ main.rs           запуск, права администратора, цикл событий
-│  ├─ app.rs            состояние интерфейса
-│  ├─ ui.rs             отрисовка TUI
-│  ├─ download.rs       запуск yt-dlp и разбор прогресса
-│  ├─ proxy.rs          локальный HTTP-прокси
-│  ├─ doh.rs            DNS-over-HTTPS
-│  ├─ zapret.rs         запуск/остановка winws2.exe (Windows)
-│  ├─ platform.rs       пути, ffmpeg, UAC
-│  └─ theme.rs          палитра
-├─ zapret/              Flowseal zapret 2.0.0 (стратегия ALT11, только Windows)
 ├─ tools/               сюда кладутся yt-dlp и ffmpeg
+├─ zapret/              Flowseal zapret 2.0.0 (стратегия ALT11, только Windows)
+├─ app/                 исходники Rust (нужны только для сборки)
+│  ├─ Cargo.toml
+│  ├─ Cargo.lock
+│  └─ src/
+│     ├─ main.rs        запуск, права администратора, цикл событий
+│     ├─ app.rs         состояние интерфейса
+│     ├─ ui.rs          отрисовка TUI
+│     ├─ download.rs    запуск yt-dlp и разбор прогресса
+│     ├─ proxy.rs       локальный HTTP-прокси
+│     ├─ doh.rs         DNS-over-HTTPS
+│     ├─ zapret.rs      запуск/остановка winws2.exe (Windows)
+│     ├─ platform.rs    пути, ffmpeg, UAC
+│     └─ theme.rs       палитра
 ├─ docs/                референс дизайна
 ├─ VERSION
 ├─ CHANGELOG.md
@@ -82,10 +84,10 @@ YT-DZ/
 Нужен стабильный Rust (1.75+):
 
 ```sh
-cargo build --release
+cargo build --release --manifest-path app/Cargo.toml
 ```
 
-Бинарник: `target/release/yt-dz` (Linux/macOS) или `target/release/yt-dz.exe` (Windows). Скрипты `run.cmd` / `run.sh` собирают и копируют его автоматически.
+Бинарник: `app/target/release/yt-dz` (Linux/macOS) или `app/target/release/yt-dz.exe` (Windows). Скрипты `run.cmd` / `run.sh` собирают и копируют его автоматически. Папка `app/target` — кэш сборки, её можно удалять.
 
 Проверка окружения без запуска интерфейса:
 
@@ -118,6 +120,7 @@ yt-dz --check
 - `v1.2.2` — логотип без красной иконки (PowerShell)
 - `v1.3.0` — zapret 2.0.0 (PowerShell)
 - `v2.0.0` — переписан на Rust, кроссплатформенность, встроенный DoH-прокси
+- `v2.0.1` — чистая структура: исходники в `app/`, без кэша сборки в корне
 
 ```sh
 git tag
