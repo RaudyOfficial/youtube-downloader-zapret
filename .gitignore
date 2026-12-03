@@ -1,6 +1,5 @@
 # Сборка Rust
 /app/target/
-/yt-dz
 /yt-dz*.exe
 /dist/
 
@@ -15,9 +14,6 @@ downloads/
 # Бинарные утилиты — скачиваются пользователем отдельно
 tools/*.exe
 tools/ffmpeg/*.exe
-tools/yt-dlp
-tools/ffmpeg/ffmpeg
-tools/ffmpeg/ffprobe
 
 # Логи и временные файлы
 *.log
@@ -26,6 +22,9 @@ temp/
 
 # Локальный конфиг
 config.json
+
+# Результаты тестов zapret
+zapret/utils/test results/
 
 # Референс дизайна (локальный файл)
 docs/ref_design.png

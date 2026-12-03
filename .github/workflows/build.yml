@@ -10,34 +10,34 @@ permissions:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
 
+      - name: Tests
+        run: cargo test --manifest-path app/Cargo.toml
+
       - name: Build
         run: cargo build --release --manifest-path app/Cargo.toml
 
-      - name: Prepare asset
-        shell: bash
+      - name: Check VERSION
+        shell: pwsh
         run: |
-          mkdir -p dist
-          if [ "${{ runner.os }}" = "Windows" ]; then
-            cp app/target/release/yt-dz.exe dist/yt-dz-windows-x64.exe
-          elif [ "${{ runner.os }}" = "macOS" ]; then
-            cp app/target/release/yt-dz dist/yt-dz-macos-x64
-          else
-            cp app/target/release/yt-dz dist/yt-dz-linux-x64
-          fi
+          $v = (Get-Content VERSION -Raw).Trim()
+          $c = (Select-String -Path app/Cargo.toml -Pattern '^version = "(.+)"' | ForEach-Object { $_.Matches[0].Groups[1].Value })
+          if ($v -ne $c) { throw "VERSION ($v) != Cargo.toml ($c)" }
+
+      - name: Prepare asset
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item app/target/release/yt-dz.exe dist/yt-dz-windows-x64.exe
 
       - uses: actions/upload-artifact@v4
         with:
-          name: yt-dz-${{ matrix.os }}
+          name: yt-dz-windows
           path: dist/*
 
       - name: Attach to release

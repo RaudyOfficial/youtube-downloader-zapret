@@ -1,6 +1,7 @@
 //! Запуск yt-dlp, разбор его вывода и события для интерфейса.
 
 use std::io::{BufRead, BufReader, Read};
+use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -38,7 +39,7 @@ pub fn spawn(cfg: JobConfig) -> Receiver<DlEvent> {
 fn run(cfg: JobConfig, tx: Sender<DlEvent>) {
     let mut zapret_started = false;
 
-    if cfg.use_zapret && zapret::supported() {
+    if cfg.use_zapret {
         if zapret::is_running() {
             let _ = tx.send(DlEvent::Status("zapret уже запущен".into()));
         } else {
@@ -127,13 +128,8 @@ fn run(cfg: JobConfig, tx: Sender<DlEvent>) {
     let mut cmd = Command::new(&cfg.ytdlp);
     cmd.args(&args)
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000);
-    }
+        .stderr(Stdio::piped())
+        .creation_flags(0x0800_0000);
 
     let mut child = match cmd.spawn() {
         Ok(c) => c,
@@ -208,7 +204,8 @@ pub fn parse_progress(line: &str) -> Option<(f64, String)> {
     if !rest.contains(" of ") {
         return None;
     }
-    let after_of = &rest[rest.find("of ")? + 3..];
+    let after_of = rest[rest.find("of ")? + 3..].trim_start();
+    let after_of = after_of.strip_prefix('~').unwrap_or(after_of).trim_start();
     let size_token = after_of.split_whitespace().next()?;
     let (size, unit) = split_num_unit(size_token)?;
 
@@ -319,6 +316,14 @@ mod tests {
     fn progress_100() {
         let (pct, _) = parse_progress("[download] 100% of    1.23MiB in 00:00").unwrap();
         assert!((pct - 100.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn progress_estimated_size() {
+        let (pct, text) =
+            parse_progress("[download]  10.7% of ~ 115.56MiB at 3.21MiB/s").unwrap();
+        assert!((pct - 10.7).abs() < 0.01);
+        assert!(text.contains("115.6 MiB"));
     }
 
     #[test]

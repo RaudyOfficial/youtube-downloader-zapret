@@ -26,7 +26,7 @@ pub fn draw(f: &mut Frame, app: &App) -> Option<Rect> {
     let h = area.height as usize;
     let mut lines: Vec<Line> = Vec::new();
 
-    if w < 50 || h < 16 {
+    if w < 50 || h < 22 {
         lines.push(centered("Увеличьте окно терминала", w, FAINT));
         render(f, area, lines);
         return None;

@@ -84,7 +84,6 @@ fn main() {
         return;
     }
 
-    #[cfg(windows)]
     if !args.iter().any(|a| a == "--no-elevate") && !platform::is_admin() {
         if platform::elevate() {
             return;
@@ -98,7 +97,21 @@ fn main() {
 }
 
 fn run(env: Env) -> io::Result<()> {
-    config::ensure_file(&env.root, &env.download_dir);
+    config::ensure_file(&env.root);
+
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let _ = disable_raw_mode();
+        let _ = execute!(
+            io::stdout(),
+            Show,
+            LeaveAlternateScreen,
+            DisableBracketedPaste,
+            DisableMouseCapture
+        );
+        default_hook(info);
+    }));
+
     enable_raw_mode()?;
     let mut stdout = io::stdout();
     execute!(
@@ -145,12 +158,10 @@ fn event_loop(
     } else {
         app.add_log("error", "ffmpeg не найден");
     }
-    if zapret::supported() {
-        if env.zapret_bat.is_file() {
-            app.status("zapret: готов");
-        } else {
-            app.add_log("error", "zapret: не найден general (ALT11).bat");
-        }
+    if env.zapret_bat.is_file() {
+        app.status("zapret: готов");
+    } else {
+        app.add_log("error", "zapret: не найден general (ALT11).bat");
     }
     app.status(format!("Папка загрузки: {}", env.download_dir.display()));
     app.status("Вставьте ссылку · Tab — качество · Enter — скачать");
@@ -350,18 +361,7 @@ fn current_download_dir(app: &App, env: &Env) -> PathBuf {
 
 fn open_folder(path: &Path) {
     let _ = std::fs::create_dir_all(path);
-    #[cfg(windows)]
-    {
-        let _ = std::process::Command::new("explorer").arg(path).spawn();
-    }
-    #[cfg(target_os = "macos")]
-    {
-        let _ = std::process::Command::new("open").arg(path).spawn();
-    }
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        let _ = std::process::Command::new("xdg-open").arg(path).spawn();
-    }
+    let _ = std::process::Command::new("explorer").arg(path).spawn();
 }
 
 fn pick_folder(
@@ -457,7 +457,7 @@ fn start_download(app: &mut App, env: &Env) -> Option<Receiver<DlEvent>> {
         ffmpeg_dir: env.ffmpeg_dir.clone(),
         download_dir: dir,
         zapret_bat: env.zapret_bat.clone(),
-        use_zapret: zapret::supported() && env.zapret_bat.is_file(),
+        use_zapret: env.zapret_bat.is_file(),
     };
 
     Some(download::spawn(cfg))
@@ -504,7 +504,14 @@ fn check(env: &Env) {
     } else {
         println!("ffmpeg:    НЕ НАЙДЕН");
     }
-    println!("zapret:    {}", zapret::supported());
+    println!(
+        "zapret:    {}",
+        if env.zapret_bat.is_file() {
+            "готов"
+        } else {
+            "НЕ НАЙДЕН"
+        }
+    );
     println!("admin:     {}", platform::is_admin());
     match proxy::ensure_started() {
         Some(p) => println!("proxy:     127.0.0.1:{p}"),
