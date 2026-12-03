@@ -33,7 +33,7 @@ pub fn draw(f: &mut Frame, app: &App) -> Option<Rect> {
     }
 
     let compact = w < 78;
-    let log_lines = h.saturating_sub(23).clamp(3, 10);
+    let log_lines = h.saturating_sub(24).clamp(3, 10);
 
     // ---- логотип ----
     if compact {
@@ -183,6 +183,8 @@ pub fn draw(f: &mut Frame, app: &App) -> Option<Rect> {
         Span::styled("█".repeat(bar_w - filled), Style::default().fg(TRACK)),
         Span::styled(format!("{pct_str:>8}"), Style::default().fg(WHITE)),
     ]));
+
+    lines.push(Line::from(""));
 
     // ---- ссылка на папку ----
     let link_text = "Открыть папку";

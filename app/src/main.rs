@@ -164,6 +164,9 @@ fn event_loop(
         app.add_log("error", "zapret: не найден general (ALT11).bat");
     }
     app.status(format!("Папка загрузки: {}", env.download_dir.display()));
+    if !platform::is_admin() {
+        app.add_log("warn", "Нет прав администратора — zapret может не запуститься");
+    }
     app.status("Вставьте ссылку · Tab — качество · Enter — скачать");
 
     let mut download_rx: Option<Receiver<DlEvent>> = None;

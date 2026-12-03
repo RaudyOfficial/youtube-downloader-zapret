@@ -67,9 +67,11 @@ pub fn is_admin() -> bool {
 
 /// Перезапускает текущий exe с правами администратора, сохраняя аргументы.
 /// true — новый процесс запущен (текущему нужно выйти).
+/// Если пользователь отклонил UAC, возвращает false — приложение продолжит работу.
 pub fn elevate() -> bool {
     use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::UI::Shell::{ShellExecuteExW, SHELLEXECUTEINFOW};
 
     let exe = match std::env::current_exe() {
         Ok(p) => p,
@@ -95,17 +97,22 @@ pub fn elevate() -> bool {
         params_wide.as_ptr()
     };
 
-    let result = unsafe {
-        ShellExecuteW(
-            std::ptr::null_mut(),
-            verb.as_ptr(),
-            file.as_ptr(),
-            params_ptr,
-            dir.as_ptr(),
-            1,
-        )
-    };
-    (result as isize) > 32
+    let mut info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
+    info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
+    info.fMask = 0x0000_0040; // SEE_MASK_NOCLOSEPROCESS
+    info.lpVerb = verb.as_ptr();
+    info.lpFile = file.as_ptr();
+    info.lpParameters = params_ptr;
+    info.lpDirectory = dir.as_ptr();
+    info.nShow = 1;
+
+    let ok = unsafe { ShellExecuteExW(&mut info) } != 0;
+    if !info.hProcess.is_null() {
+        unsafe {
+            CloseHandle(info.hProcess);
+        }
+    }
+    ok
 }
 
 fn quote_arg(arg: &str) -> String {
