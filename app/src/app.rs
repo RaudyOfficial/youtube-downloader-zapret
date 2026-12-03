@@ -13,6 +13,7 @@ pub enum Mode {
 pub enum Focus {
     Url,
     Quality,
+    Path,
 }
 
 pub struct Quality {
@@ -37,6 +38,7 @@ pub struct LogEntry {
 
 pub struct App {
     pub url: String,
+    pub path: String,
     pub q_idx: usize,
     pub focus: Focus,
     pub mode: Mode,
@@ -50,6 +52,7 @@ impl App {
     pub fn new() -> Self {
         Self {
             url: String::new(),
+            path: String::new(),
             q_idx: 3,
             focus: Focus::Url,
             mode: Mode::Input,
@@ -124,19 +127,27 @@ impl App {
     }
 
     pub fn can_edit(&self) -> bool {
-        self.mode == Mode::Input && self.focus == Focus::Url
+        self.mode == Mode::Input && matches!(self.focus, Focus::Url | Focus::Path)
     }
 
     pub fn push_char(&mut self, c: char) {
-        if c.is_control() {
+        if c.is_control() || self.mode != Mode::Input {
             return;
         }
-        if self.url.chars().count() < 600 {
-            self.url.push(c);
+        let target = match self.focus {
+            Focus::Url => &mut self.url,
+            Focus::Path => &mut self.path,
+            Focus::Quality => return,
+        };
+        if target.chars().count() < 600 {
+            target.push(c);
         }
     }
 
     pub fn push_text(&mut self, text: &str) {
+        if self.mode != Mode::Input {
+            return;
+        }
         let clean: String = text
             .chars()
             .map(|c| if c == '\r' || c == '\n' { ' ' } else { c })
@@ -145,8 +156,28 @@ impl App {
         if clean.is_empty() {
             return;
         }
-        if self.url.chars().count() + clean.chars().count() <= 600 {
-            self.url.push_str(clean);
+        let target = match self.focus {
+            Focus::Url => &mut self.url,
+            Focus::Path => &mut self.path,
+            Focus::Quality => return,
+        };
+        if target.chars().count() + clean.chars().count() <= 600 {
+            target.push_str(clean);
+        }
+    }
+
+    pub fn backspace(&mut self) {
+        if self.mode != Mode::Input {
+            return;
+        }
+        match self.focus {
+            Focus::Url => {
+                self.url.pop();
+            }
+            Focus::Path => {
+                self.path.pop();
+            }
+            Focus::Quality => {}
         }
     }
 

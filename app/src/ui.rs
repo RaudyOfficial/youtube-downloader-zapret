@@ -2,7 +2,7 @@
 //! логи, прогресс-бар и подсказки.
 
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Style};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
@@ -20,7 +20,7 @@ const GLYPHS: [[&str; 5]; 6] = [
     ["█████ ", "██  ██", "█████ ", "██    ", "██    "],
 ];
 
-pub fn draw(f: &mut Frame, app: &App) {
+pub fn draw(f: &mut Frame, app: &App) -> Option<Rect> {
     let area = f.area();
     let w = area.width as usize;
     let h = area.height as usize;
@@ -29,11 +29,11 @@ pub fn draw(f: &mut Frame, app: &App) {
     if w < 50 || h < 16 {
         lines.push(centered("Увеличьте окно терминала", w, FAINT));
         render(f, area, lines);
-        return;
+        return None;
     }
 
     let compact = w < 78;
-    let log_lines = h.saturating_sub(20).clamp(3, 10);
+    let log_lines = h.saturating_sub(22).clamp(3, 10);
 
     // ---- логотип ----
     if compact {
@@ -56,19 +56,22 @@ pub fn draw(f: &mut Frame, app: &App) {
 
     // ---- поле ссылки ----
     let input_w = ((w * 68 / 100).clamp(30, 96)).min(w.saturating_sub(2));
-    let inner = input_w.saturating_sub(2);
+    let inner = input_w.saturating_sub(1);
     let pad = w.saturating_sub(input_w) / 2;
     let url_focus = app.mode_is_input() && app.focus_is_url();
     let (shown, color) = if app.url.is_empty() {
-        (truncate("Вставьте ссылку на видео с YouTube...", inner), DIM)
+        (
+            truncate("Вставьте ссылку на видео с YouTube...", inner.saturating_sub(1)),
+            DIM,
+        )
     } else {
         let mut s = app.url.clone();
         if url_focus {
             s.push('▏');
         }
-        (truncate_left(&s, inner), LIGHT)
+        (truncate_left(&s, inner.saturating_sub(1)), LIGHT)
     };
-    let fill = inner.saturating_sub(shown.chars().count());
+    let fill = inner.saturating_sub(1 + shown.chars().count());
     let bar_color = if url_focus { BLUE } else { TRACK };
     let blank_row = || {
         Line::from(vec![
@@ -96,9 +99,9 @@ pub fn draw(f: &mut Frame, app: &App) {
         .map(|q| format!("[ {} ]", q.label))
         .collect::<Vec<_>>()
         .join(sep);
-    let pad = w.saturating_sub(plain.chars().count()) / 2;
+    let btn_pad = w.saturating_sub(plain.chars().count()) / 2;
     let quality_focus = app.mode_is_input() && app.focus_is_quality();
-    let mut spans = vec![Span::raw(" ".repeat(pad))];
+    let mut spans = vec![Span::raw(" ".repeat(btn_pad))];
     for (i, q) in QUALITIES.iter().enumerate() {
         let style = if i == app.q_idx {
             if quality_focus {
@@ -115,6 +118,26 @@ pub fn draw(f: &mut Frame, app: &App) {
         }
     }
     lines.push(Line::from(spans));
+
+    // ---- папка загрузки ----
+    let path_focus = app.mode_is_input() && app.focus == Focus::Path;
+    let label = " Папка: ";
+    let label_len = label.chars().count();
+    let mut path_text = app.path.clone();
+    if path_focus {
+        path_text.push('▏');
+    }
+    let path_text = truncate_left(&path_text, inner.saturating_sub(label_len));
+    let path_fill = inner.saturating_sub(label_len + path_text.chars().count());
+    let path_bar = if path_focus { BLUE } else { TRACK };
+    let (label_color, path_color) = if path_focus { (GRAY, LIGHT) } else { (FAINT, GRAY) };
+    lines.push(Line::from(vec![
+        Span::raw(" ".repeat(pad)),
+        Span::styled("▌", Style::default().fg(path_bar).bg(PANEL)),
+        Span::styled(label, Style::default().fg(label_color).bg(PANEL)),
+        Span::styled(path_text, Style::default().fg(path_color).bg(PANEL)),
+        Span::styled(" ".repeat(path_fill), Style::default().bg(PANEL)),
+    ]));
     lines.push(Line::from(""));
 
     // ---- логи ----
@@ -159,6 +182,18 @@ pub fn draw(f: &mut Frame, app: &App) {
         Span::styled("█".repeat(bar_w - filled), Style::default().fg(TRACK)),
         Span::styled(format!("{pct_str:>8}"), Style::default().fg(WHITE)),
     ]));
+
+    // ---- ссылка на папку ----
+    let link_text = "Открыть папку";
+    let link_pad = w.saturating_sub(link_text.chars().count()) / 2;
+    let link_idx = lines.len();
+    lines.push(Line::from(vec![
+        Span::raw(" ".repeat(link_pad)),
+        Span::styled(
+            link_text,
+            Style::default().fg(BLUE).add_modifier(Modifier::UNDERLINED),
+        ),
+    ]));
     lines.push(Line::from(""));
 
     // ---- подсказка ----
@@ -167,15 +202,24 @@ pub fn draw(f: &mut Frame, app: &App) {
         Mode::Done => "Вставьте новую ссылку или нажмите Enter     Esc — выход".to_string(),
         Mode::Input => {
             if w < 78 {
-                if app.focus == Focus::Quality {
-                    "← → качество   Tab — ссылка   Enter — скачать   Esc — выход".into()
-                } else {
-                    "Tab — качество   Enter — скачать   Esc — выход".into()
+                match app.focus {
+                    Focus::Quality => {
+                        "← → качество   Tab — папка   Enter — скачать   Esc — выход".into()
+                    }
+                    Focus::Path => "Tab — ссылка   Enter — скачать   Esc — выход".into(),
+                    Focus::Url => "Tab — качество   Enter — скачать   Esc — выход".into(),
                 }
-            } else if app.focus == Focus::Quality {
-                "← → качество   Tab — к ссылке   Enter — скачать   Esc — выход".into()
             } else {
-                "Tab — к выбору качества   Enter — скачать   Ctrl+V — вставить   Esc — выход".into()
+                match app.focus {
+                    Focus::Quality => {
+                        "← → качество   Tab — папка   Enter — скачать   Esc — выход".into()
+                    }
+                    Focus::Path => "Tab — ссылка   Enter — скачать   Esc — выход".into(),
+                    Focus::Url => {
+                        "Tab — к выбору качества   Enter — скачать   Ctrl+V — вставить   Esc — выход"
+                            .into()
+                    }
+                }
             }
         }
     };
@@ -184,12 +228,25 @@ pub fn draw(f: &mut Frame, app: &App) {
     // ---- вертикальное центрирование ----
     let total = lines.len();
     let top = h.saturating_sub(total) / 2;
+    let link_y = top + link_idx;
+    let link_rect = if link_y < h {
+        Some(Rect::new(
+            link_pad as u16,
+            link_y as u16,
+            link_text.chars().count() as u16,
+            1,
+        ))
+    } else {
+        None
+    };
+
     let mut out: Vec<Line> = Vec::with_capacity(total + top);
     for _ in 0..top {
         out.push(Line::from(""));
     }
     out.extend(lines);
     render(f, area, out);
+    link_rect
 }
 
 fn render(f: &mut Frame, area: Rect, lines: Vec<Line<'static>>) {

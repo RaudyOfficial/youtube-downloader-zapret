@@ -9,14 +9,14 @@ mod ui;
 mod zapret;
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
 
 use crossterm::cursor::{Hide, Show};
 use crossterm::event::{
-    self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyCode, KeyEvent, KeyEventKind,
-    KeyModifiers,
+    self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+    Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
 };
 use crossterm::execute;
 use crossterm::terminal::{
@@ -106,6 +106,7 @@ fn run(env: Env) -> io::Result<()> {
         EnterAlternateScreen,
         Hide,
         EnableBracketedPaste,
+        EnableMouseCapture,
         SetTitle("YouTube Downloader")
     )?;
 
@@ -118,7 +119,8 @@ fn run(env: Env) -> io::Result<()> {
         terminal.backend_mut(),
         Show,
         LeaveAlternateScreen,
-        DisableBracketedPaste
+        DisableBracketedPaste,
+        DisableMouseCapture
     )?;
     terminal.show_cursor()?;
     result
@@ -129,6 +131,7 @@ fn event_loop(
     env: &Env,
 ) -> io::Result<()> {
     let mut app = App::new();
+    app.path = env.download_dir.display().to_string();
     app.status("Проверка зависимостей");
     match &env.ytdlp {
         Some(p) => app.status(format!("yt-dlp: {}", p.display())),
@@ -153,11 +156,14 @@ fn event_loop(
     app.status("Вставьте ссылку · Tab — качество · Enter — скачать");
 
     let mut download_rx: Option<Receiver<DlEvent>> = None;
+    let mut link_rect: Option<ratatui::layout::Rect> = None;
     let mut dirty = true;
 
     loop {
         if dirty {
-            terminal.draw(|f| ui::draw(f, &app))?;
+            terminal.draw(|f| {
+                link_rect = ui::draw(f, &app);
+            })?;
             dirty = false;
         }
 
@@ -177,6 +183,27 @@ fn event_loop(
                     dirty = true;
                 }
                 Event::Resize(_, _) => dirty = true,
+                Event::Mouse(mouse) => {
+                    match mouse.kind {
+                        MouseEventKind::Down(MouseButton::Left) => {
+                            if let Some(rect) = link_rect {
+                                if mouse.column >= rect.x
+                                    && mouse.column < rect.x + rect.width
+                                    && mouse.row >= rect.y
+                                    && mouse.row < rect.y + rect.height
+                                {
+                                    let dir = current_download_dir(&app, env);
+                                    open_folder(&dir);
+                                }
+                            }
+                        }
+                        MouseEventKind::Down(MouseButton::Right) => {
+                            paste_from_clipboard(&mut app);
+                        }
+                        _ => {}
+                    }
+                    dirty = true;
+                }
                 _ => {}
             }
         }
@@ -238,7 +265,8 @@ fn handle_key(
             if app.mode_is_input() {
                 app.focus = match app.focus {
                     Focus::Url => Focus::Quality,
-                    Focus::Quality => Focus::Url,
+                    Focus::Quality => Focus::Path,
+                    Focus::Path => Focus::Url,
                 };
             }
         }
@@ -252,9 +280,7 @@ fn handle_key(
             Mode::Downloading => {}
         },
         KeyCode::Backspace => {
-            if app.can_edit() {
-                app.url.pop();
-            }
+            app.backspace();
         }
         KeyCode::Left => {
             if app.mode_is_input() && app.focus_is_quality() {
@@ -303,6 +329,35 @@ fn paste_from_clipboard(app: &mut App) {
     }
 }
 
+fn current_download_dir(app: &App, env: &Env) -> PathBuf {
+    let raw = app.path.trim().trim_matches('"');
+    if raw.is_empty() {
+        return env.download_dir.clone();
+    }
+    let p = PathBuf::from(raw);
+    if p.is_absolute() {
+        p
+    } else {
+        env.root.join(p)
+    }
+}
+
+fn open_folder(path: &Path) {
+    let _ = std::fs::create_dir_all(path);
+    #[cfg(windows)]
+    {
+        let _ = std::process::Command::new("explorer").arg(path).spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open").arg(path).spawn();
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(path).spawn();
+    }
+}
+
 fn start_download(app: &mut App, env: &Env) -> Option<Receiver<DlEvent>> {
     let url = match normalize_url(&app.url) {
         Some(u) => u,
@@ -322,13 +377,23 @@ fn start_download(app: &mut App, env: &Env) -> Option<Receiver<DlEvent>> {
         app.add_log("error", "ffmpeg не найден — установите в C:\\ffmpeg\\bin или tools/ffmpeg");
         return None;
     }
-    if let Err(e) = std::fs::create_dir_all(&env.download_dir) {
-        app.add_log(
-            "error",
-            format!("Не удалось создать папку загрузки: {e}"),
-        );
+
+    let raw_path = app.path.trim().trim_matches('"').to_string();
+    let dir = if raw_path.is_empty() {
+        env.download_dir.clone()
+    } else {
+        let p = PathBuf::from(&raw_path);
+        if p.is_absolute() {
+            p
+        } else {
+            env.root.join(p)
+        }
+    };
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        app.add_log("error", format!("Не удалось создать папку загрузки: {e}"));
         return None;
     }
+    app.path = dir.display().to_string();
 
     let (label, audio, height) = {
         let q = &QUALITIES[app.q_idx];
@@ -347,7 +412,7 @@ fn start_download(app: &mut App, env: &Env) -> Option<Receiver<DlEvent>> {
         height,
         ytdlp,
         ffmpeg_dir: env.ffmpeg_dir.clone(),
-        download_dir: env.download_dir.clone(),
+        download_dir: dir,
         zapret_bat: env.zapret_bat.clone(),
         use_zapret: zapret::supported() && env.zapret_bat.is_file(),
     };
@@ -413,6 +478,7 @@ fn snapshot(w: u16, h: u16) {
 
     let mut app = App::new();
     app.url = "https://youtu.be/uvCxZ-Kv1q4".into();
+    app.path = r"C:\Users\raudy\Downloads".into();
     app.progress = 10.7;
     app.add_log("info", "Вставьте ссылку · Tab — качество · Enter — скачать");
     app.add_log("info", "Extracting URL: https://www.youtube.com/watch?v=uvCxZ-Kv1q4");
@@ -430,7 +496,9 @@ fn snapshot(w: u16, h: u16) {
             return;
         }
     };
-    if let Err(e) = terminal.draw(|f| ui::draw(f, &app)) {
+    if let Err(e) = terminal.draw(|f| {
+        let _ = ui::draw(f, &app);
+    }) {
         eprintln!("snapshot: {e}");
         return;
     }
