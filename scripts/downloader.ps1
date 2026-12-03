@@ -321,7 +321,7 @@ function Wait-Port {
 }
 
 function Test-ZapretRunning {
-    $proc = Get-CimInstance Win32_Process -Filter "Name='winws.exe'" -ErrorAction SilentlyContinue
+    $proc = Get-CimInstance Win32_Process -Filter "Name='winws2.exe'" -ErrorAction SilentlyContinue
     return $null -ne $proc
 }
 
@@ -426,7 +426,7 @@ function Start-Download {
             Start-Process -FilePath $ZapretBat -WindowStyle Hidden -ErrorAction Stop | Out-Null
             $deadline = (Get-Date).AddSeconds(30)
             while ((Get-Date) -lt $deadline) {
-                $proc = Get-CimInstance Win32_Process -Filter "Name='winws.exe'" -ErrorAction SilentlyContinue
+                $proc = Get-CimInstance Win32_Process -Filter "Name='winws2.exe'" -ErrorAction SilentlyContinue
                 if ($proc) { $zapretProc = $proc; $zapretStartedByUs = $true; break }
                 Start-Sleep -Milliseconds 500
             }
