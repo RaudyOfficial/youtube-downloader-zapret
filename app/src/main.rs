@@ -171,6 +171,10 @@ fn event_loop(
             match event::read()? {
                 Event::Key(key) => {
                     handle_key(&mut app, key, env, &mut download_rx);
+                    if app.pick_folder {
+                        app.pick_folder = false;
+                        pick_folder(terminal, &mut app, env)?;
+                    }
                     dirty = true;
                 }
                 Event::Paste(text) => {
@@ -272,7 +276,9 @@ fn handle_key(
         }
         KeyCode::Enter => match app.mode {
             Mode::Input => {
-                if let Some(rx) = start_download(app, env) {
+                if app.focus == Focus::Path {
+                    app.pick_folder = true;
+                } else if let Some(rx) = start_download(app, env) {
                     *download_rx = Some(rx);
                 }
             }
@@ -356,6 +362,43 @@ fn open_folder(path: &Path) {
     {
         let _ = std::process::Command::new("xdg-open").arg(path).spawn();
     }
+}
+
+fn pick_folder(
+    terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
+    app: &mut App,
+    env: &Env,
+) -> io::Result<()> {
+    let start = current_download_dir(app, env);
+
+    disable_raw_mode()?;
+    execute!(
+        terminal.backend_mut(),
+        Show,
+        LeaveAlternateScreen,
+        DisableBracketedPaste,
+        DisableMouseCapture
+    )?;
+
+    let picked = rfd::FileDialog::new()
+        .set_title("Куда сохранять видео")
+        .set_directory(&start)
+        .pick_folder();
+
+    enable_raw_mode()?;
+    execute!(
+        terminal.backend_mut(),
+        EnterAlternateScreen,
+        Hide,
+        EnableBracketedPaste,
+        EnableMouseCapture
+    )?;
+    terminal.clear()?;
+
+    if let Some(dir) = picked {
+        app.path = dir.display().to_string();
+    }
+    Ok(())
 }
 
 fn start_download(app: &mut App, env: &Env) -> Option<Receiver<DlEvent>> {

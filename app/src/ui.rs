@@ -33,7 +33,7 @@ pub fn draw(f: &mut Frame, app: &App) -> Option<Rect> {
     }
 
     let compact = w < 78;
-    let log_lines = h.saturating_sub(22).clamp(3, 10);
+    let log_lines = h.saturating_sub(23).clamp(3, 10);
 
     // ---- логотип ----
     if compact {
@@ -118,6 +118,7 @@ pub fn draw(f: &mut Frame, app: &App) -> Option<Rect> {
         }
     }
     lines.push(Line::from(spans));
+    lines.push(Line::from(""));
 
     // ---- папка загрузки ----
     let path_focus = app.mode_is_input() && app.focus == Focus::Path;
@@ -206,7 +207,7 @@ pub fn draw(f: &mut Frame, app: &App) -> Option<Rect> {
                     Focus::Quality => {
                         "← → качество   Tab — папка   Enter — скачать   Esc — выход".into()
                     }
-                    Focus::Path => "Tab — ссылка   Enter — скачать   Esc — выход".into(),
+                    Focus::Path => "Enter — выбрать папку   Tab — ссылка   Esc — выход".into(),
                     Focus::Url => "Tab — качество   Enter — скачать   Esc — выход".into(),
                 }
             } else {
@@ -214,7 +215,7 @@ pub fn draw(f: &mut Frame, app: &App) -> Option<Rect> {
                     Focus::Quality => {
                         "← → качество   Tab — папка   Enter — скачать   Esc — выход".into()
                     }
-                    Focus::Path => "Tab — ссылка   Enter — скачать   Esc — выход".into(),
+                    Focus::Path => "Enter — выбрать папку   Tab — ссылка   Esc — выход".into(),
                     Focus::Url => {
                         "Tab — к выбору качества   Enter — скачать   Ctrl+V — вставить   Esc — выход"
                             .into()

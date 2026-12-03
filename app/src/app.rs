@@ -45,6 +45,7 @@ pub struct App {
     pub progress: f64,
     pub logs: Vec<LogEntry>,
     pub progress_log: Option<usize>,
+    pub pick_folder: bool,
     pub quit: bool,
 }
 
@@ -59,6 +60,7 @@ impl App {
             progress: 0.0,
             logs: Vec::new(),
             progress_log: None,
+            pick_folder: false,
             quit: false,
         }
     }
