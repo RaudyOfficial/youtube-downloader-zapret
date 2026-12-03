@@ -1,58 +1,64 @@
 # YouTube Downloader (zapret + DoH)
 
-Портативный скрипт для скачивания видео с YouTube в России в обход блокировок ТСПУ/DPI с помощью [Flowseal/zapret](https://github.com/Flowseal/zapret-discord-youtube).
+Кроссплатформенный портативный загрузчик видео с YouTube в терминальном интерфейсе.
+На Windows обходит блокировки ТСПУ/DPI через [Flowseal/zapret](https://github.com/Flowseal/zapret-discord-youtube), на Linux и macOS работает напрямую.
 
-**Текущая версия: 1.3.0**
+**Текущая версия: 2.0.0** — полностью на Rust (один бинарник, без Python и PowerShell).
 
-## Что внутри репозитория
+## Что нового в 2.0
 
-| Папка / файл | Назначение |
-|---|---|
-| `scripts/downloader.ps1` | Основной скрипт на PowerShell |
-| `scripts/launch.cmd` | Запуск двойным кликом (вызывает PowerShell) |
-| `proxy/doh_proxy.py` | Локальный DoH-прокси (обходит подмену DNS) |
-| `tools/` | Сюда нужно положить `yt-dlp.exe` (не входит в репозиторий из-за размера) |
-| `tools/ffmpeg/` | Сюда нужно положить `ffmpeg.exe`, `ffplay.exe`, `ffprobe.exe`, если FFmpeg не установлен в `C:\ffmpeg\bin` |
-| `zapret/` | Flowseal zapret 2.0.0 (движок zapret2, стратегия ALT11) |
+- Весь код переписан на Rust: быстрый старт, один исполняемый файл, никаких зависимостей вроде Python.
+- Тот же тёмный TUI: блочный логотип YT-DLP, поле ссылки, кнопки качества, логи и прогресс-бар.
+- Кроссплатформенность: Windows, Linux, macOS (zapret — только Windows).
+- DoH-прокси встроен в приложение.
+- На Windows программа сама запрашивает права администратора (UAC), если их нет.
+- Старая PowerShell-версия осталась в теге `v1.3.0`.
 
-## Как посмотреть версии и откатиться
+## Структура проекта
 
-Версии отмечены Git-тегами:
-
-- `v1.0.0` — первая версия (однократный запуск)
-- `v1.1.0` — TUI-меню, программа не закрывается после скачивания, установка зависимостей из меню
-- `v1.2.0` — тёмный полноэкранный интерфейс по референсу: поле ссылки, кнопки качества, логи, прогресс-бар
-- `v1.2.1` — живая перерисовка ввода, курсор, режимы Tab (ссылка ⇄ качество)
-- `v1.2.2` — логотип YT-DLP без красной иконки YouTube
-- `v1.3.0` — встроенный zapret 2.0.0 (движок zapret2, `winws2.exe`), пакет оптимизирован
-
-Посмотреть все версии:
-```powershell
-git tag
+```
+YT-DZ/
+├─ run.cmd              запуск на Windows (собирает exe при необходимости)
+├─ run.sh               запуск на Linux/macOS
+├─ yt-dz.exe            собранный бинарник (не входит в репозиторий)
+├─ Cargo.toml           зависимости Rust
+├─ src/
+│  ├─ main.rs           запуск, права администратора, цикл событий
+│  ├─ app.rs            состояние интерфейса
+│  ├─ ui.rs             отрисовка TUI
+│  ├─ download.rs       запуск yt-dlp и разбор прогресса
+│  ├─ proxy.rs          локальный HTTP-прокси
+│  ├─ doh.rs            DNS-over-HTTPS
+│  ├─ zapret.rs         запуск/остановка winws2.exe (Windows)
+│  ├─ platform.rs       пути, ffmpeg, UAC
+│  └─ theme.rs          палитра
+├─ zapret/              Flowseal zapret 2.0.0 (стратегия ALT11, только Windows)
+├─ tools/               сюда кладутся yt-dlp и ffmpeg
+├─ docs/                референс дизайна
+├─ VERSION
+├─ CHANGELOG.md
+├─ README.md
+├─ LICENSE
+└─ .gitignore
 ```
 
-Переключиться на версию 1.0.0:
-```powershell
-git checkout v1.0.0
+## Быстрый старт (Windows)
+
+1. Склонируйте репозиторий или скачайте ZIP и распакуйте в любую папку.
+2. **yt-dlp.exe** (не входит в репозиторий из-за размера) — [скачать](https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe) и положить в `tools\`.
+3. **FFmpeg** — установить в `C:\ffmpeg\bin` или положить `ffmpeg.exe`, `ffplay.exe`, `ffprobe.exe` в `tools\ffmpeg\`.
+4. Запустить `run.cmd` (двойной клик). При первом запуске он соберёт `yt-dz.exe`, если Rust установлен; готовый `yt-dz.exe` можно положить рядом вручную.
+5. Программа сама запросит права администратора — они нужны zapret.
+6. Вставьте ссылку (`Ctrl+V`), нажмите **Tab**, выберите качество стрелками **← →** и нажмите **Enter**.
+7. Готовое видео появится в папке **Загрузки / Downloads**.
+
+## Linux и macOS
+
+```sh
+./run.sh
 ```
 
-Вернуться к последней версии:
-```powershell
-git checkout main
-```
-
-## Быстрый старт
-
-1. **Склонируйте репозиторий** или скачайте ZIP и распакуйте в любую папку.
-2. **Скачайте yt-dlp.exe** (файл слишком большой для репозитория):
-   - [yt-dlp.exe](https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe) → положите в `tools\`
-3. **Установите FFmpeg** (обязательно): в `C:\ffmpeg\bin` или положите `ffmpeg.exe`, `ffplay.exe`, `ffprobe.exe` в `tools\ffmpeg\`.
-4. **Проверьте Python 3** — он нужен для DoH-прокси; команда `py --version` или `python --version` должна работать.
-5. Запустите `scripts\launch.cmd` **от имени администратора** (права нужны для zapret).
-6. Вставьте ссылку на видео (`youtube.com/watch?v=...` или `youtu.be/...`) — вручную или через **Ctrl+V**.
-7. Нажмите **Tab**, выберите качество стрелками **← →** (144p / 360p / 720p / 1080p / MP3) и нажмите **Enter** — скачивание начнётся из любого режима.
-8. После завершения: **Enter** — новое видео, **Esc** — выход.
-9. Видео появится в папке **Загрузки / Downloads текущего пользователя**.
+Нужны `yt-dlp` и `ffmpeg` в `PATH` (или положите их в `tools/`). zapret на этих системах не используется и права root не требуются.
 
 ## Управление
 
@@ -66,32 +72,64 @@ git checkout main
 
 ## Как это работает
 
-- **zapret 2.0.0** (`winws2.exe`) обходит DPI-блокировку трафика к YouTube.
-- Обычный DNS в России подменяется ТСПУ, поэтому скрипт временно поднимает локальный **DoH-прокси** (`proxy\doh_proxy.py`), который разрешает домены через DNS-over-HTTPS. yt-dlp обращается к сети через этот прокси, поэтому обход zapret остаётся сквозным.
-- После скачивания скрипт **останавливает свой DoH-прокси** и **закрывает zapret**, если запустил его сам. Если zapret был запущен вами до скрипта — он останется работать.
+- **zapret 2.0.0** (`winws2.exe`, стратегия ALT11) обходит DPI-блокировку трафика к YouTube на Windows.
+- Обычный DNS в России подменяется ТСПУ, поэтому встроенный **DoH-прокси** разрешает домены через DNS-over-HTTPS (Google/Cloudflare). yt-dlp ходит через `--proxy http://127.0.0.1:<порт>`.
+- После скачивания прокси продолжает работать до выхода из программы, а zapret останавливается, только если его запустила сама программа.
+- Если zapret уже был запущен вами — он останется работать.
+
+## Сборка из исходников
+
+Нужен стабильный Rust (1.75+):
+
+```sh
+cargo build --release
+```
+
+Бинарник: `target/release/yt-dz` (Linux/macOS) или `target/release/yt-dz.exe` (Windows). Скрипты `run.cmd` / `run.sh` собирают и копируют его автоматически.
+
+Проверка окружения без запуска интерфейса:
+
+```sh
+yt-dz --check
+```
 
 ## Требования
 
-- Windows 10 или 11
-- **Права администратора** — нужны для запуска zapret (он использует WinDivert для фильтрации сетевого трафика)
-- [yt-dlp.exe](https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe) — положите в `tools\`
-- **FFmpeg** — обязателен: установите в `C:\ffmpeg\bin` или положите файлы в `tools\ffmpeg\`
-- **Python 3** — обязателен для DoH-прокси (`py` или `python` в PATH)
+- Windows 10/11, Linux или macOS
+- **Права администратора** — только на Windows, для zapret (WinDivert)
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) — в `tools\` или в `PATH`
+- **FFmpeg** — в `C:\ffmpeg\bin`, `tools\ffmpeg\` или в `PATH`
+- Rust — только для сборки
 
 ## Если что-то не работает
 
-- Убедитесь, что антивирус не блокирует `winws2.exe` и `yt-dlp.exe`.
-- Если скрипт пишет, что не найден `ffmpeg.exe` — установите его в `C:\ffmpeg\bin` или положите `ffmpeg.exe`, `ffplay.exe`, `ffprobe.exe` в папку `tools\ffmpeg\`.
-- Если скрипт пишет, что не найден Python — установите Python 3 и добавьте его в PATH.
-- Если YouTube не открывается — проверьте, что в папке `zapret/` лежит `general (ALT11).bat` и все файлы из `bin/` и `lists/`.
-- Запускайте `launch.cmd` от имени администратора, иначе zapret не сможет запуститься.
+- Убедитесь, что антивирус не блокирует `winws2.exe` и `yt-dlp`.
+- Если пишет, что не найден `ffmpeg` — установите его в `C:\ffmpeg\bin` или в `tools\ffmpeg\`.
+- Если zapret не запускается — запустите `run.cmd` от имени администратора и проверьте, что в `zapret\` есть `general (ALT11).bat`, `bin\` и `lua\`.
+- Проверить DNS, прокси и зависимости: `yt-dz --check`.
+- На Linux/macOS ускорять ничего не нужно: zapret не используется.
+
+## Версии
+
+- `v1.0.0` — первая версия (PowerShell, однократный запуск)
+- `v1.1.0` — TUI-меню (PowerShell)
+- `v1.2.0` — тёмный интерфейс по референсу (PowerShell)
+- `v1.2.1` — живая перерисовка ввода, режимы Tab (PowerShell)
+- `v1.2.2` — логотип без красной иконки (PowerShell)
+- `v1.3.0` — zapret 2.0.0 (PowerShell)
+- `v2.0.0` — переписан на Rust, кроссплатформенность, встроенный DoH-прокси
+
+```sh
+git tag
+git checkout v1.3.0   # вернуться к PowerShell-версии
+git checkout main     # обратно к Rust
+```
 
 ## Используемые проекты
 
-Этот скрипт использует сторонние инструменты с открытым исходным кодом:
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) — скачивание видео.
+- [zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube/) — обход блокировок ТСПУ/DPI на Windows.
+- [FFmpeg](https://www.ffmpeg.org/) — склейка видео и аудиодорожек.
+- [Ratatui](https://ratatui.rs/) / [Crossterm](https://github.com/crossterm-rs/crossterm) — терминальный интерфейс.
 
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) — скачивание видео с YouTube и многих других сайтов.
-- [zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube/) — обход блокировок ТСПУ/DPI для YouTube и Discord в России.
-- [FFmpeg](https://www.ffmpeg.org/) — склейка видео и аудиодорожек в один файл.
-
-Все три проекта — программы с открытым исходным кодом. Ссылки ведут на их официальные репозитории.
+Все проекты — программы с открытым исходным кодом.

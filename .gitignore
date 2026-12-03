@@ -1,3 +1,8 @@
+# Сборка Rust
+/target/
+/yt-dz
+/yt-dz.exe
+
 # Скачанные видео и аудио
 downloads/
 *.mp4
@@ -9,17 +14,20 @@ downloads/
 # Бинарные утилиты — скачиваются пользователем отдельно
 tools/*.exe
 tools/ffmpeg/*.exe
+tools/yt-dlp
+tools/ffmpeg/ffmpeg
+tools/ffmpeg/ffprobe
 
 # Логи и временные файлы
 *.log
 *.out
 temp/
 
-# Локальный конфиг (создаётся из config.example.json)
+# Локальный конфиг
 config.json
 
 # Референс дизайна (локальный файл)
-ref_design.png
+docs/ref_design.png
 
 # OS
 .DS_Store

@@ -1,0 +1,23 @@
+@echo off
+chcp 65001 >nul
+cd /d "%~dp0"
+
+if not exist "yt-dz.exe" (
+    where cargo >nul 2>nul
+    if errorlevel 1 (
+        echo Не найден yt-dz.exe и Rust ^(cargo^).
+        echo Скачайте готовый yt-dz.exe или установите Rust: https://rustup.rs
+        pause
+        exit /b 1
+    )
+    echo Сборка yt-dz.exe...
+    cargo build --release
+    if errorlevel 1 (
+        pause
+        exit /b 1
+    )
+    copy /y "target\release\yt-dz.exe" "yt-dz.exe" >nul
+)
+
+"yt-dz.exe" %*
+if errorlevel 1 pause
