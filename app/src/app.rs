@@ -150,11 +150,7 @@ impl App {
         if self.mode != Mode::Input {
             return;
         }
-        let clean: String = text
-            .chars()
-            .map(|c| if c == '\r' || c == '\n' { ' ' } else { c })
-            .collect();
-        let clean = clean.trim();
+        let clean = sanitize(text);
         if clean.is_empty() {
             return;
         }
@@ -164,7 +160,7 @@ impl App {
             Focus::Quality => return,
         };
         if target.chars().count() + clean.chars().count() <= 600 {
-            target.push_str(clean);
+            target.push_str(&clean);
         }
     }
 
@@ -194,4 +190,37 @@ impl App {
 
 fn now_hms() -> String {
     chrono::Local::now().format("%H:%M:%S").to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sanitize;
+
+    #[test]
+    fn strips_invisible_chars() {
+        let s = sanitize("\u{FEFF}https://youtu.be/abc\u{200B}\r\n");
+        assert_eq!(s, "https://youtu.be/abc");
+    }
+}
+
+/// Убирает управляющие и невидимые символы, которые превращаются в «квадраты».
+fn sanitize(text: &str) -> String {
+    let out: String = text
+        .chars()
+        .filter_map(|c| {
+            if c == '\r' || c == '\n' || c == '\t' {
+                Some(' ')
+            } else if c.is_control() {
+                None
+            } else if matches!(
+                c,
+                '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}' | '\u{FEFF}'
+            ) {
+                None
+            } else {
+                Some(c)
+            }
+        })
+        .collect();
+    out.trim().to_string()
 }

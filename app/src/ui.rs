@@ -67,7 +67,7 @@ pub fn draw(f: &mut Frame, app: &App) -> Option<Rect> {
     } else {
         let mut s = app.url.clone();
         if url_focus {
-            s.push('▏');
+            s.push('▌');
         }
         (truncate_left(&s, inner.saturating_sub(1)), LIGHT)
     };
@@ -126,7 +126,7 @@ pub fn draw(f: &mut Frame, app: &App) -> Option<Rect> {
     let label_len = label.chars().count();
     let mut path_text = app.path.clone();
     if path_focus {
-        path_text.push('▏');
+        path_text.push('▌');
     }
     let path_text = truncate_left(&path_text, inner.saturating_sub(label_len));
     let path_fill = inner.saturating_sub(label_len + path_text.chars().count());

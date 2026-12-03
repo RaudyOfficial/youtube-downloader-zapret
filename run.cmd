@@ -1,6 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
+del /q "yt-dz.old.exe" >nul 2>&1
 
 if not exist "yt-dz.exe" (
     where cargo >nul 2>nul
