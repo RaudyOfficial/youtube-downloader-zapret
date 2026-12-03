@@ -33,7 +33,7 @@ pub fn draw(f: &mut Frame, app: &App) {
     }
 
     let compact = w < 78;
-    let log_lines = h.saturating_sub(18).clamp(3, 10);
+    let log_lines = h.saturating_sub(20).clamp(3, 10);
 
     // ---- логотип ----
     if compact {
@@ -70,6 +70,14 @@ pub fn draw(f: &mut Frame, app: &App) {
     };
     let fill = inner.saturating_sub(shown.chars().count());
     let bar_color = if url_focus { BLUE } else { TRACK };
+    let blank_row = || {
+        Line::from(vec![
+            Span::raw(" ".repeat(pad)),
+            Span::styled("▌", Style::default().fg(bar_color).bg(PANEL)),
+            Span::styled(" ".repeat(inner), Style::default().bg(PANEL)),
+        ])
+    };
+    lines.push(blank_row());
     lines.push(Line::from(vec![
         Span::raw(" ".repeat(pad)),
         Span::styled("▌", Style::default().fg(bar_color).bg(PANEL)),
@@ -78,6 +86,7 @@ pub fn draw(f: &mut Frame, app: &App) {
             Style::default().fg(color).bg(PANEL),
         ),
     ]));
+    lines.push(blank_row());
     lines.push(Line::from(""));
 
     // ---- кнопки качества ----
@@ -155,7 +164,7 @@ pub fn draw(f: &mut Frame, app: &App) {
     // ---- подсказка ----
     let hint = match app.mode {
         Mode::Downloading => "Скачивание...  не закрывайте окно".to_string(),
-        Mode::Done => "Enter — новое видео     Esc — выход".to_string(),
+        Mode::Done => "Вставьте новую ссылку или нажмите Enter     Esc — выход".to_string(),
         Mode::Input => {
             if w < 78 {
                 if app.focus == Focus::Quality {

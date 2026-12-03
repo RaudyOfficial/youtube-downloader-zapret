@@ -1,6 +1,6 @@
 [package]
 name = "yt-dz"
-version = "2.0.1"
+version = "2.1.0"
 edition = "2021"
 description = "YouTube downloader with DPI bypass (zapret + DoH), cross-platform TUI"
 license = "MIT"

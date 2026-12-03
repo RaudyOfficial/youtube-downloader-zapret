@@ -99,6 +99,7 @@ impl App {
             DlEvent::Line { tag, text } => self.add_log(&tag, text),
             DlEvent::Progress(pct, text) => self.set_progress(pct, text),
             DlEvent::Finished { ok } => {
+                self.focus = Focus::Url;
                 if ok {
                     self.progress = 100.0;
                     self.mode = Mode::Done;

@@ -1,4 +1,5 @@
 mod app;
+mod config;
 mod doh;
 mod download;
 mod platform;
@@ -40,12 +41,13 @@ impl Env {
     fn new() -> Self {
         let root = platform::root_dir();
         let (ffmpeg_ok, ffmpeg_dir) = platform::ffmpeg_info(&root);
+        let download_dir = config::load(&root).unwrap_or_else(platform::download_dir);
         Self {
             ytdlp: platform::find_ytdlp(&root),
             ffmpeg_ok,
             ffmpeg_dir,
             zapret_bat: root.join("zapret").join("general (ALT11).bat"),
-            download_dir: platform::download_dir(),
+            download_dir,
             root,
         }
     }
@@ -59,7 +61,14 @@ fn main() {
         return;
     }
 
-    let env = Env::new();
+    let mut env = Env::new();
+    if let Some(pos) = args.iter().position(|a| a == "--dir") {
+        if let Some(value) = args.get(pos + 1) {
+            if !value.trim().is_empty() {
+                env.download_dir = PathBuf::from(value);
+            }
+        }
+    }
 
     if args.iter().any(|a| a == "--check") {
         check(&env);
@@ -89,6 +98,7 @@ fn main() {
 }
 
 fn run(env: Env) -> io::Result<()> {
+    config::ensure_file(&env.root, &env.download_dir);
     enable_raw_mode()?;
     let mut stdout = io::stdout();
     execute!(
@@ -139,6 +149,7 @@ fn event_loop(
             app.add_log("error", "zapret: не найден general (ALT11).bat");
         }
     }
+    app.status(format!("Папка загрузки: {}", env.download_dir.display()));
     app.status("Вставьте ссылку · Tab — качество · Enter — скачать");
 
     let mut download_rx: Option<Receiver<DlEvent>> = None;
@@ -157,6 +168,9 @@ fn event_loop(
                     dirty = true;
                 }
                 Event::Paste(text) => {
+                    if app.mode == Mode::Done {
+                        app.reset();
+                    }
                     if app.can_edit() {
                         app.push_text(&text);
                     }
@@ -202,6 +216,12 @@ fn handle_key(
     }
     let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
     let downloading = app.mode == Mode::Downloading;
+    let paste_key = ctrl && matches!(key.code, KeyCode::Char('v' | 'V' | 'м' | 'М'));
+
+    if paste_key {
+        paste_from_clipboard(app);
+        return;
+    }
 
     match key.code {
         KeyCode::Esc => {
@@ -256,21 +276,30 @@ fn handle_key(
                 app.q_idx = QUALITIES.len() - 1;
             }
         }
-        KeyCode::Char('v') if ctrl => {
-            if app.can_edit() {
-                if let Ok(mut clipboard) = arboard::Clipboard::new() {
-                    if let Ok(text) = clipboard.get_text() {
-                        app.push_text(&text);
-                    }
+        KeyCode::Char(c) => {
+            if !ctrl {
+                if app.mode == Mode::Done {
+                    app.reset();
+                }
+                if app.can_edit() {
+                    app.push_char(c);
                 }
             }
         }
-        KeyCode::Char(c) => {
-            if app.can_edit() {
-                app.push_char(c);
-            }
-        }
         _ => {}
+    }
+}
+
+fn paste_from_clipboard(app: &mut App) {
+    if app.mode == Mode::Done {
+        app.reset();
+    }
+    if !app.can_edit() {
+        return;
+    }
+    match arboard::Clipboard::new().and_then(|mut clipboard| clipboard.get_text()) {
+        Ok(text) => app.push_text(&text),
+        Err(_) => app.add_log("warn", "буфер обмена пуст или недоступен"),
     }
 }
 
@@ -291,6 +320,13 @@ fn start_download(app: &mut App, env: &Env) -> Option<Receiver<DlEvent>> {
     };
     if !env.ffmpeg_ok {
         app.add_log("error", "ffmpeg не найден — установите в C:\\ffmpeg\\bin или tools/ffmpeg");
+        return None;
+    }
+    if let Err(e) = std::fs::create_dir_all(&env.download_dir) {
+        app.add_log(
+            "error",
+            format!("Не удалось создать папку загрузки: {e}"),
+        );
         return None;
     }
 
